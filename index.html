@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LateTrack Pro V2 | Sistem Administrasi Sekolah</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
+        .sidebar-active { background: #1e293b; border-left: 4px solid #3b82f6; }
+        /* Animasi untuk baris yang terkena peringatan */
+        .row-warning { background-color: #fff1f2 !important; transition: all 0.3s ease; }
+    </style>
+</head>
+<body>
+
+    <div id="loginPage" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900">
+        <div class="bg-white p-8 rounded-3xl shadow-2xl w-full max-w-md">
+            <div class="text-center mb-8">
+                <div class="inline-block p-3 bg-blue-100 rounded-2xl mb-4">
+                    <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                <h1 class="text-2xl font-bold text-slate-800">LateTrack Pro</h1>
+                <p class="text-slate-500">Sistem Manajemen Keterlambatan Terpadu</p>
+            </div>
+            <div class="space-y-4">
+                <input type="text" id="username" placeholder="Username (admin / guru)" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                <input type="password" id="password" placeholder="Password (bebas)" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                <button onclick="handleLogin()" class="w-full bg-blue-600 text-white py-4 rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all">Masuk ke Sistem</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="mainApp" class="hidden min-h-screen flex">
+        
+        <aside class="w-72 bg-slate-900 text-slate-300 flex flex-col fixed h-full">
+            <div class="p-8">
+                <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                    <span class="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center text-xs">LT</span>
+                    LateTrack Pro
+                </h2>
+                <p id="userRoleBadge" class="text-[10px] mt-2 bg-slate-800 text-blue-400 px-2 py-1 rounded inline-block uppercase font-bold tracking-widest">ADMIN</p>
+            </div>
+            
+            <nav class="flex-1 px-4 space-y-2">
+                <button onclick="showSection('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 p-3 rounded-xl hover:bg-slate-800 transition sidebar-active">
+                    <span>📊 Dashboard</span>
+                </button>
+                <button onclick="showSection('input')" id="nav-input" class="nav-btn w-full flex items-center gap-3 p-3 rounded-xl hover:bg-slate-800 transition">
+                    <span>✏️ Input Keterlambatan</span>
+                </button>
+                <button onclick="showSection('history')" id="nav-history" class="nav-btn w-full flex items-center gap-3 p-3 rounded-xl hover:bg-slate-800 transition">
+                    <span>📜 Riwayat & Laporan</span>
+                </button>
+            </nav>
+
+            <div class="p-6 border-t border-slate-800">
+                <button onclick="logout()" class="w-full p-3 bg-red-500/10 text-red-500 rounded-xl hover:bg-red-500 hover:text-white transition">Log Out</button>
+            </div>
+        </aside>
+
+        <main class="flex-1 ml-72 p-8 bg-slate-50 min-h-screen">
+            
+            <section id="dashboard" class="space-y-6">
+                <div class="flex justify-between items-end">
+                    <div>
+                        <h1 class="text-3xl font-bold text-slate-800">Statistik Real-time</h1>
+                        <p id="currentDateDisplay" class="text-slate-500"></p>
+                    </div>
+                </div>
+
+                <div id="urgentAlerts" class="hidden">
+                    <div class="bg-red-50 border-l-4 border-red-500 p-5 rounded-r-xl flex items-center justify-between shadow-sm">
+                        <div class="flex items-center gap-4">
+                            <span class="text-3xl">🚨</span>
+                            <div>
+                                <p class="font-bold text-red-800">Tindakan Diperlukan!</p>
+                                <p class="text-sm text-red-700">Ada siswa yang telah melampaui batas keterlambatan (≥ 3 kali). Segera tindak lanjuti!</p>
+                            </div>
+                        </div>
+                        <button onclick="filterUrgentOnly()" class="bg-red-600 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-red-700 transition">LIHAT DAFTAR</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-slate-400 text-xs font-bold">TOTAL KASUS</p>
+                        <h3 id="statTotal" class="text-3xl font-bold text-slate-800">0</h3>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-slate-400 text-xs font-bold">RATA-RATA MENIT</p>
+                        <h3 id="statAvg" class="text-3xl font-bold text-blue-600">0</h3>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-slate-400 text-xs font-bold">HARI INI</p>
+                        <h3 id="statToday" class="text-3xl font-bold text-green-600">0</h3>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="font-bold text-slate-800 mb-6">Grafik 7 Entri Terakhir (Menit)</h3>
+                    <canvas id="mainChart" height="80"></canvas>
+                </div>
+            </section>
+
+            <section id="input" class="hidden max-w-2xl mx-auto">
+                <div class="bg-white p-8 rounded-3xl shadow-xl border border-slate-100">
+                    <h2 class="text-2xl font-bold text-slate-800 mb-6">Pencatatan Baru</h2>
+                    <form id="lateForm" class="space-y-5">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 mb-2">NAMA SISWA</label>
+                                <input type="text" id="stdName" required class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 mb-2">KELAS</label>
+                                <input type="text" id="stdClass" required class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-2">DURASI (MENIT)</label>
+                            <input type="number" id="stdMinutes" required class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-2">ALASAN / KETERANGAN</label>
+                            <textarea id="stdReason" rows="2" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                        </div>
+                        <div class="p-4 bg-blue-50 rounded-xl">
+                            <label class="flex items-center gap-3 cursor-pointer">
+                                <input type="checkbox" id="sendMsg" class="w-4 h-4 text-blue-600">
+                                <span class="text-sm text-blue-700 font-medium">Kirim notifikasi ke Orang Tua (Simulasi)</span>
+                            </label>
+                        </div>
+                        <button type="submit" class="w-full bg-slate-900 text-white py-4 rounded-xl font-bold hover:bg-slate-800 transition">Simpan Data & Cek Status</button>
+                    </form>
+                </div>
+            </section>
+
+            <section id="history" class="hidden space-y-6">
+                <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                    <h2 class="text-2xl font-bold text-slate-800">Laporan & Riwayat</h2>
+                    <button onclick="exportToExcel()" class="px-6 py-3 bg-green-600 text-white rounded-xl text-sm font-bold flex items-center gap-2 hover:bg-green-700 transition shadow-lg shadow-green-100">
+                        <span>📥</span> Export ke Excel
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="p-4 bg-slate-50 border-b flex flex-wrap gap-3">
+                        <input type="text" id="searchBar" onkeyup="filterHistory()" placeholder="Cari nama atau kelas..." class="flex-1 p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                        <button onclick="renderHistory()" class="px-4 py-2 bg-slate-200 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-300 transition">Tampilkan Semua</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                                <tr>
+                                    <th class="p-4">Waktu</th>
+                                    <th class="p-4">Identitas</th>
+                                    <th class="p-4">Durasi</th>
+                                    <th class="p-4">Status Pelanggaran</th>
+                                    <th class="p-4">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyBody" class="text-sm text-slate-600 divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // -- State Aplikasi --
+        let records = JSON.parse(localStorage.getItem('lateTrack_v2')) || [];
+        let chartInstance = null;
+        const LIMIT_TERLAMBAT = 3; // Batas peringatan
+
+        // -- Autentikasi --
+        function handleLogin() {
+            const user = document.getElementById('username').value.toLowerCase();
+            if (user === 'admin' || user === 'guru') {
+                document.getElementById('loginPage').classList.add('hidden');
+                document.getElementById('mainApp').classList.remove('hidden');
+                document.getElementById('userRoleBadge').innerText = user.toUpperCase();
+                initApp();
+            } else {
+                alert('Gunakan username: admin atau guru');
+            }
+        }
+
+        function logout() { location.reload(); }
+
+        // -- Navigasi --
+        function showSection(id) {
+            document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('sidebar-active');
+            });
+            document.getElementById('nav-' + id).classList.add('sidebar-active');
+
+            if(id === 'dashboard') renderDashboard();
+            if(id === 'history') renderHistory();
+        }
+
+        // -- Form Handling & Peringatan --
+        document.getElementById('lateForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const now = new Date();
+            const name = document.getElementById('stdName').value.trim();
+            
+            const newEntry = {
+                id: Date.now(),
+                date: now.toLocaleDateString('id-ID'),
+                time: now.toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'}),
+                name: name,
+                class: document.getElementById('stdClass').value.trim(),
+                minutes: parseInt(document.getElementById('stdMinutes').value),
+                reason: document.getElementById('stdReason').value || '-',
+                notified: document.getElementById('sendMsg').checked ? 'Ya' : 'Tidak'
+            };
+
+            records.push(newEntry);
+            saveData();
+
+            // Cek jumlah keterlambatan siswa ini
+            const studentCount = records.filter(r => r.name.toLowerCase() === name.toLowerCase()).length;
+            
+            if (studentCount >= LIMIT_TERLAMBAT) {
+                alert(`⚠️ PERINGATAN KERAS!\n\nSiswa: ${name}\nTelah terlambat sebanyak ${studentCount} kali.\nSegera panggil orang tua atau berikan sanksi khusus.`);
+            } else {
+                alert('Data berhasil disimpan!');
+            }
+
+            e.target.reset();
+            showSection('dashboard');
+        });
+
+        // -- Export Excel --
+        function exportToExcel() {
+            if (records.length === 0) return alert('Tidak ada data!');
+            const dataUntukExcel = records.map((r, index) => ({
+                'No': index + 1,
+                'Tanggal': r.date,
+                'Jam': r.time,
+                'Nama Siswa': r.name,
+                'Kelas': r.class,
+                'Durasi (Menit)': r.minutes,
+                'Alasan': r.reason,
+                'Peringatan': records.filter(x => x.name === r.name).length >= LIMIT_TERLAMBAT ? 'YA' : 'TIDAK'
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(dataUntukExcel);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Laporan");
+            XLSX.writeFile(workbook, `Laporan_LateTrack_${new Date().toISOString().split('T')[0]}.xlsx`);
+        }
+
+        // -- Dashboard & Grafik --
+        function renderDashboard() {
+            document.getElementById('currentDateDisplay').innerText = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            
+            document.getElementById('statTotal').innerText = records.length;
+            const avg = records.length ? Math.round(records.reduce((a,b) => a + b.minutes, 0) / records.length) : 0;
+            document.getElementById('statAvg').innerText = `${avg}m`;
+            
+            const today = new Date().toLocaleDateString('id-ID');
+            document.getElementById('statToday').innerText = records.filter(r => r.date === today).length;
+
+            // Update Global Alert
+            const counts = {};
+            records.forEach(r => counts[r.name] = (counts[r.name] || 0) + 1);
+            const hasUrgent = Object.values(counts).some(c => c >= LIMIT_TERLAMBAT);
+            document.getElementById('urgentAlerts').classList.toggle('hidden', !hasUrgent);
+
+            renderChart();
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            if(chartInstance) chartInstance.destroy();
+
+            const lastData = records.slice(-7);
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: lastData.map(r => r.name),
+                    datasets: [{
+                        label: 'Menit',
+                        data: lastData.map(r => r.minutes),
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 8
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+        }
+
+        // -- History & Peringatan Visual --
+        function renderHistory(data = records) {
+            const tbody = document.getElementById('historyBody');
+            const counts = {};
+            records.forEach(r => counts[r.name] = (counts[r.name] || 0) + 1);
+
+            tbody.innerHTML = data.slice().reverse().map(r => {
+                const totalLate = counts[r.name];
+                const isUrgent = totalLate >= LIMIT_TERLAMBAT;
+                
+                return `
+                <tr class="${isUrgent ? 'row-warning' : 'hover:bg-slate-50 transition'}">
+                    <td class="p-4"><b>${r.date}</b><br><span class="text-xs">${r.time}</span></td>
+                    <td class="p-4"><b>${r.name}</b><br><span class="text-xs">${r.class}</span></td>
+                    <td class="p-4 font-mono font-bold">${r.minutes}m</td>
+                    <td class="p-4">
+                        <span class="px-3 py-1 rounded-full text-[10px] font-bold ${isUrgent ? 'bg-red-600 text-white shadow-md' : 'bg-green-100 text-green-600'}">
+                            ${isUrgent ? 'KRITIS (' + totalLate + 'x)' : 'AMAN (' + totalLate + 'x)'}
+                        </span>
+                    </td>
+                    <td class="p-4"><button onclick="deleteRecord(${r.id})" class="text-red-400 hover:text-red-600 transition">🗑️</button></td>
+                </tr>
+            `}).join('');
+        }
+
+        function filterUrgentOnly() {
+            showSection('history');
+            const counts = {};
+            records.forEach(r => counts[r.name] = (counts[r.name] || 0) + 1);
+            const urgentData = records.filter(r => counts[r.name] >= LIMIT_TERLAMBAT);
+            renderHistory(urgentData);
+        }
+
+        function filterHistory() {
+            const q = document.getElementById('searchBar').value.toLowerCase();
+            const filtered = records.filter(r => r.name.toLowerCase().includes(q) || r.class.toLowerCase().includes(q));
+            renderHistory(filtered);
+        }
+
+        function deleteRecord(id) {
+            if(confirm('Hapus data ini?')) {
+                records = records.filter(r => r.id !== id);
+                saveData();
+                renderHistory();
+                renderDashboard();
+            }
+        }
+
+        function saveData() { localStorage.setItem('lateTrack_v2', JSON.stringify(records)); }
+        function initApp() { renderDashboard(); renderHistory(); }
+    </script>
+</body>
+</html>
